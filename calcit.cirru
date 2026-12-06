@@ -230,7 +230,7 @@
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! ()
             println "|Running mode:" $ if config/dev? |dev |release
-            if config/dev? $ load-console-formatter!
+            if config/dev? $ calcit.js/load-console-formatter!
             register-language! |clojure clojure-lang
             register-language! |bash bash-lang
             register-language! |coffeescript coffeescript-lang
