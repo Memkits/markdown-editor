@@ -286,9 +286,11 @@
           :schema $ quote $ Fn js-ffi.browser/EventHost (-> Unit) (:features :io :js-ffi :state)
         'persist-storage! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn persist-storage! ()
-            storage-set!
-              .unwrap $ get config/site :storage-key
-              format-cirru-edn $ :store @*reel
+            let
+                store $ :store @*reel
+              storage-set!
+                .unwrap $ get config/site :storage-key
+                format-cirru-edn $ schema/PersistedStore :content (:content store) :preview? $ :preview? store
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :js-ffi :state)
         'register-language! $ %{} 'CodeEntry (:doc |)
@@ -356,7 +358,7 @@
           :examples $ []
           :schema $ quote EnumDef
         'PersistedStore $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defstruct PersistedStore (:states EdnValue) (:content String) (:preview? Bool)
+          :code $ quote $ defstruct PersistedStore (:content String) (:preview? Bool)
           :examples $ []
           :schema $ quote StructDef
         'ResolvedOp $ %{} 'CodeEntry (:doc |)
@@ -373,14 +375,20 @@
               (:some fields)
                 struct-match data
                   Store nominal $ Some nominal
-                  _ original $ match (try-decode-map-as fields PersistedStore)
+                  _ original $ match
+                    try-decode-map-as (dissoc fields :states) PersistedStore
                     (:ok persisted)
                       Some $ Store :states ({}) :content persisted.:content :preview? persisted.:preview?
                     (:err _) None
               (:none)
-                match (try-decode-map-as data PersistedStore)
-                  (:ok persisted)
-                    Some $ Store :states ({}) :content persisted.:content :preview? persisted.:preview?
+                match
+                  try-decode-map-as data $ Map Tag Dynamic
+                  (:ok m)
+                    match
+                      try-decode-map-as (dissoc m :states) PersistedStore
+                      (:ok persisted)
+                        Some $ Store :states ({}) :content persisted.:content :preview? persisted.:preview?
+                      (:err _) None
                   (:err _) None
           :examples $ []
           :schema $ quote $ Fn Input

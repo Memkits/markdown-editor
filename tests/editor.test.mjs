@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { registerHooks } from "node:module";
 import javascript from "highlight.js/lib/languages/javascript";
-import { invoke_method } from "@calcit/procs";
+import * as rt from "../js-out/$runtime.mjs";
 import * as c from "../js-out/calcit.core.mjs";
-import { store, Op, decode_store } from "../js-out/app.schema.mjs";
+import { store, Op, decode_store, decode_store_text } from "../js-out/app.schema.mjs";
 import { updater } from "../js-out/app.updater.mjs";
 import { Control, new_reel } from "../js-out/reel.typed.mjs";
 import { make_string } from "../js-out/respo.render.html.mjs";
@@ -14,7 +14,9 @@ import { component_$q_, component_tree, element_event, element_children, child_p
 import { event__GT_edn } from "../js-out/respo.util.format.mjs";
 
 const t = c.init_tags(["states", "content", "preview?", "store", "editor", "data", "input"]);
-const read = (value, key) => invoke_method("unwrap", c.get(value, key));
+const unwrap = (opt) => rt.$optionUnwrap(opt);
+const unwrapOr = (opt, fallback) => rt.$optionUnwrapOr(opt, fallback);
+const read = (value, key) => unwrap(c.get(value, key));
 const op = (name, ...args) => c._PCT__$o__$o_(Op, c.init_tags([name])[name], ...args);
 const content = "# Editor fixture\n\n正文 :keyword\n\n```javascript\nconst answer = 42;\n```";
 const elements = [
@@ -52,12 +54,14 @@ try {
 
 function inputHandler(node) {
   if (component_$q_(node)) {
-    const tree = invoke_method("unwrap-or", component_tree(node), null);
+    const tree = unwrapOr(component_tree(node), null);
     return tree === null ? null : inputHandler(tree);
   }
-  const own = invoke_method("unwrap-or", c.get(element_event(node), t.input), null);
+  const own = unwrapOr(c.get(element_event(node), t.input), null);
   if (own) return own;
-  for (const pair of element_children(node).toArray()) {
+  const kids = element_children(node);
+  for (let i = 0; i < c.count(kids); i++) {
+    const pair = unwrap(rt.$nth(kids, i));
     const handler = inputHandler(child_pair_value(pair));
     if (handler) return handler;
   }
@@ -68,7 +72,7 @@ test("actual input RespoEvent, Markdown rendering and mixed UI cursor retain con
   main.register_language_$x_("javascript", javascript);
   let edited = store;
   const event = event__GT_edn({ type: "input", target: { value: content, checked: false } });
-  assert.ok(c._$n_struct_$o_matches_$q_(event, RespoEvent));
+  assert.ok(event?.__struct === "respo.schema/RespoEvent");
   const onControl = () => assert.fail("Editor input must use application dispatch");
   with_memo_frame(() => inputHandler(app.comp_container(new_reel(store), onControl)))(event, (operation) => {
     edited = updater(edited, operation, "fixture", 1);
@@ -81,7 +85,7 @@ test("actual input RespoEvent, Markdown rendering and mixed UI cursor retain con
   assert.ok(html.includes("hljs-keyword"));
   assert.equal(app.highlight_code("<unknown>&", "unknown-language"), "&lt;unknown&gt;&amp;");
   const legacy = c._$n__$M_(t.states, c._$n__$M_(), t.content, content, t["preview?"], false);
-  assert.equal(read(invoke_method("unwrap", decode_store(legacy)), t.content), content);
+  assert.equal(read(unwrap(decode_store(legacy)), t.content), content);
 });
 
 test("actual dispatch/save/hydrate and DOM reading preserve the original boundaries", () => {
@@ -104,12 +108,12 @@ test("actual dispatch/save/hydrate and DOM reading preserve the original boundar
   assert.equal(read(afterControl, events.records), read(beforeControl, events.records));
   main.persist_storage_$x_();
   assert.equal(writes.size, 1);
-  const saved = invoke_method("unwrap", decode_store(c.parse_cirru_edn(writes.get("markdown-editor"))));
+  const saved = unwrap(decode_store_text(writes.get("markdown-editor")));
   main.dispatch_$x_(op("hydrate-storage", saved));
   const restored = read(c.deref(main._$s_reel), t.store);
   assert.equal(read(restored, t.content), content);
   assert.equal(read(restored, t["preview?"]), read(saved, t["preview?"]));
-  assert.equal(invoke_method("unwrap", decode_store(restored)), restored);
+  assert.equal(unwrap(decode_store(restored)), restored);
   const spoken = [];
   globalThis.SpeechSynthesisUtterance = class { constructor(text = "") { this.text = text; } };
   globalThis.speechSynthesis = { speak(message) { spoken.push(message.text); } };
