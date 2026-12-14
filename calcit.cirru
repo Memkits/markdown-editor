@@ -112,16 +112,16 @@
             :features :io :js-ffi :state
         'css-icon $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstyle css-icon
-            {} $ |$0 $ .merge ui/center
-              {} (:width 40) (:height 40) (:cursor :pointer)
+            {} $ |$0 $ merge ui/center
+              {} (:width |40px) (:height |40px) (:cursor |pointer)
           :examples $ []
           :schema $ quote String
         'css-textbox $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defstyle css-textbox
-            {} $ |$0 $ .merge ui/textarea ui/flex
-              {} (:resize :none) (:flex-shrink 0) (:font-family ui/font-code) (:padding-bottom 240) (:padding 16) (:border-width "|0 0 0 1px")
+            {} $ |$0 $ merge ui/textarea ui/flex
+              {} (:resize |none) (:flex-shrink |0) (:font-family ui/font-code) (:padding-bottom |240px) (:padding |16px) (:border-width "|0 0 0 1px")
                 :border-color $ hsl 0 0 95
-                :border-style :solid
+                :border-style |solid
                 :background-color $ hsl 0 0 98
           :examples $ []
           :schema $ quote String
@@ -135,7 +135,9 @@
                     quote app.comp.container/HighlightOptionsHost
                   result $ .highlight host code options
                 result :value
-              contract/expect-string |escaped-code $ escape-html code
+              let
+                  escape-fn $ js-cast escape-html $ Fn String (-> String) (:features :js-ffi)
+                escape-fn code
           :examples $ []
           :schema $ quote $ Fn String String (-> String) (:features :js-ffi)
         'read-from-dom! $ %{} 'CodeEntry (:doc |)
@@ -148,7 +150,12 @@
                   , &newline
               if-let
                 key $ get-env |azure-key
-                speechQueue text key |en-US $ fn () &unit
+                let
+                    speech-queue! $ js-cast speechQueue $ Fn String String String
+                      Fn $ -> Unit
+                      -> Unit
+                      :features :io :js-ffi
+                  speech-queue! text key |en-US $ fn () &unit
                 speak-text! text
               , &unit
           :examples $ []
@@ -205,7 +212,7 @@
         '*reel $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defref *reel (typed/new-reel schema/store)
           :examples $ []
-          :schema $ quote $ Ref (typed/State schema/Op schema/Store)
+          :schema $ quote $ Ref (typed/State schema/Op schema/Store) (:open :cache)
         'HighlightHost $ %{} 'CodeEntry (:doc |)
           :code $ quote $ deftrait HighlightHost
             .register-language! $ Fn app.main/HighlightHost String JsObject $ -> Unit
@@ -241,8 +248,7 @@
             match
               storage-get $ .unwrap $ get config/site :storage-key
               (:some raw)
-                match
-                  schema/decode-store $ parse-cirru-edn raw
+                match (schema/decode-store-text raw)
                   (:some stored)
                     dispatch! $ schema/Op :hydrate-storage stored
                   (:none)
@@ -298,9 +304,15 @@
               do (remove-watch! *reel :changes) (clear-cache!)
                 add-watch! *reel :changes $ fn (reel prev) (render-app!)
                 reset! *reel $ typed/refresh updater @*reel schema/store
-                hud! |ok~ |Ok
+                let
+                    show-hud! $ js-cast hud! $ Fn String String (-> Unit) (:features :io :js-ffi)
+                  show-hud! |ok~ |Ok
                 , &unit
-              do (hud! |error build-errors) &unit
+              do
+                let
+                    show-hud-err! $ js-cast hud! $ Fn String JsObject (-> Unit) (:features :io :js-ffi)
+                  show-hud-err! |error build-errors
+                , &unit
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
         'render-app! $ %{} 'CodeEntry (:doc |)
@@ -343,32 +355,49 @@
             :toggle
           :examples $ []
           :schema $ quote EnumDef
+        'PersistedStore $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defstruct PersistedStore (:states EdnValue) (:content String) (:preview? Bool)
+          :examples $ []
+          :schema $ quote StructDef
         'ResolvedOp $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defunion ResolvedOp app.schema/Op reel.typed/Control
           :examples $ []
           :schema $ quote UnionDef
         'Store $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defstruct Store
-            :states $ Map Dynamic Dynamic
-            :content String
-            :preview? Bool
+          :code $ quote $ defstruct Store (:states respo.schema/States) (:content String) (:preview? Bool)
           :examples $ []
           :schema $ quote StructDef
         'decode-store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn decode-store (data)
-            if (struct? data)
-              match
-                try-decode-map-as (&struct:to-map data) Store
-                (:ok checked)
-                  Some $ struct-match data (Store nominal nominal) (_ original checked)
-                (:err _) None
-              match (try-decode-map-as data Store)
-                (:ok stored) (Some stored)
-                (:err _) None
+            match (try-struct->map data)
+              (:some fields)
+                struct-match data
+                  Store nominal $ Some nominal
+                  _ original $ match (try-decode-map-as fields PersistedStore)
+                    (:ok persisted)
+                      Some $ Store :states ({}) :content persisted.:content :preview? persisted.:preview?
+                    (:err _) None
+              (:none)
+                match (try-decode-map-as data PersistedStore)
+                  (:ok persisted)
+                    Some $ Store :states ({}) :content persisted.:content :preview? persisted.:preview?
+                  (:err _) None
           :examples $ []
           :schema $ quote $ Fn Input
             -> $ Option Store
             :generics Input
+            :open :decode
+        'decode-store-text $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn decode-store-text (raw)
+            let
+                normalized $ .replace (.replace raw "|%{} (quote Store)" "|%{} (quote PersistedStore)") "|%{} 'Store" "|%{} 'PersistedStore"
+              match (try-parse-cirru-edn-as normalized app.schema/PersistedStore)
+                (:ok persisted)
+                  Some $ Store :states ({}) :content persisted.:content :preview? persisted.:preview?
+                (:err _) None
+          :examples $ []
+          :schema $ quote $ Fn String
+            -> $ Option Store
             :open :decode
         'store $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def store
@@ -383,9 +412,10 @@
           :code $ quote $ defn updater (store op op-id op-time)
             match op
               (:states cursor s)
-                assoc store :states $ decode-map-as
+                assoc store :states $ match
                   update-state-tree (:states store) cursor s
-                  Map Dynamic Dynamic
+                  (Map next-states) next-states
+                  _ $ :states store
               (:content c) (assoc store :content c)
               (:hydrate-storage d) d
               (:toggle) (update store :preview? not)
