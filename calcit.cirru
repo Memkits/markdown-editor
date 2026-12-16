@@ -209,10 +209,14 @@
         :code $ quote $ ns app.config
     'app.main $ %{} 'FileEntry
       :defs $ {}
+        '*mounted? $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ def *mounted? (ref false)
+          :examples $ []
+          :schema $ quote $ Ref Bool
         '*reel $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defref *reel (typed/new-reel schema/store)
           :examples $ []
-          :schema $ quote $ Ref (typed/State schema/Op schema/Store) (:open :cache)
+          :schema $ quote $ Ref (typed/State schema/Op schema/Store)
         'HighlightHost $ %{} 'CodeEntry (:doc |)
           :code $ quote $ deftrait HighlightHost
             .register-language! $ Fn app.main/HighlightHost String JsObject $ -> Unit
@@ -227,6 +231,7 @@
               (reel.typed/Control control) (typed/apply-control updater @*reel control)
               (app.schema/Op action)
                 typed/record-op updater @*reel action (generate-id!) (now-ms)
+            when @*mounted? $ render-app!
             , &unit
           :examples $ []
           :schema $ quote $ Fn schema/ResolvedOp (-> Unit) (:features :io :js-ffi :state)
@@ -254,8 +259,8 @@
                   (:none)
                     raise "|Invalid stored Markdown editor state; existing archive is kept"
               (:none) &unit
+            reset! *mounted? true
             render-app!
-            add-watch! *reel :changes $ fn (r p) (render-app!)
             listen-devtools! |a on-control!
             add-event-listener! |beforeunload $ fn (_) (persist-storage!)
             add-event-listener! |keydown $ fn (e) (on-window-keydown e)
@@ -303,9 +308,9 @@
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
             if (js-nullish? build-errors)
-              do (remove-watch! *reel :changes) (clear-cache!)
-                add-watch! *reel :changes $ fn (reel prev) (render-app!)
+              do (clear-cache!)
                 reset! *reel $ typed/refresh updater @*reel schema/store
+                render-app!
                 let
                     show-hud! $ js-cast hud! $ Fn String String (-> Unit) (:features :io :js-ffi)
                   show-hud! |ok~ |Ok
