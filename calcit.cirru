@@ -66,14 +66,14 @@
                     {} (:css |)
                       :style $ {} $ :font-size 16
                       :highlight $ fn (code lang)
-                        hint-fn $ Fn String String $ -> String
+                        fn-type $ Fn String String $ -> String
                         highlight-code code lang
                 if (not preview?)
                   Some $ textarea $ {} (:class-name css-textbox)
                     :value $ :content store
                     :placeholder "|Markdown syntax supported~"
                     :on-input $ fn (e d!)
-                      hint-fn $ Fn respo.schema/RespoEvent
+                      fn-type $ Fn respo.schema/RespoEvent
                         Fn Op $ -> Unit
                         -> Unit
                       d! $ Op :content $ decode-map-as (:value e) 'String
@@ -85,7 +85,7 @@
                     div
                       {} (:class-name css-icon)
                         :on-click $ fn (e d!)
-                          hint-fn $ Fn respo.schema/RespoEvent
+                          fn-type $ Fn respo.schema/RespoEvent
                             Fn Op $ -> Unit
                             -> Unit
                           d! $ Op :toggle
@@ -93,7 +93,7 @@
                     div
                       {} (:class-name css-icon)
                         :on-click $ fn (e d!)
-                          hint-fn $ Fn respo.schema/RespoEvent
+                          fn-type $ Fn respo.schema/RespoEvent
                             Fn Op $ -> Unit
                             -> Unit
                           read-from-dom!
