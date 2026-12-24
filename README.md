@@ -2,6 +2,8 @@
 
 简单的 [Respo Markdown](https://github.com/Respo/respo-markdown.calcit) 编辑器，仅支持原有的部分Markdown语法。[Demo](http://repo.memkits.org/markdown-editor/)。
 
+在线浏览 `calcit.cirru` 源码：<a href="https://repo.calcit-lang.org/calcit-viewer/?repo=Memkits/markdown-editor" target="_blank" rel="noopener noreferrer">Calcit Viewer</a>。
+
 ## 使用者需要注意
 
 配对正式 **Calcit / @calcit/procs 0.62.0-rc.1**、Caps 0.1.2、Node 24.15.0 或更新的 24.x 和 Yarn 4.18.0。`deps.cirru` 声明 Markdown 0.9.19、Feather 0.6.23、Reel 0.11.22、Respo 0.20.14、UI 0.16.16 和 JS FFI 0.2.45；传递依赖以严格解析的模块图为准。升级后严格重装完整图、生成 JS 并刷新，不混用旧 runtime。
