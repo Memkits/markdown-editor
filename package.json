@@ -15,7 +15,6 @@
     "vite": "8.3.7"
   },
   "dependencies": {
-    "@calcit/procs": "0.78.0",
     "@memkits/azure-speech-util": "^0.0.5",
     "cirru-color": "^0.2.4",
     "copy-text-to-clipboard": "^3.2.0",
